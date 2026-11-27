@@ -1,0 +1,226 @@
+@font-face {
+  font-family: Instrument Sans;
+  src: local("Instrument Sans");
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  font:
+    16px "Instrument Sans",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: #ecf3e9;
+  background: #101914;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  width: min(100%, 620px);
+  margin: auto;
+  padding: clamp(20px, 5vw, 38px) 22px;
+}
+header,
+.eyeline,
+.controls,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header {
+  margin-bottom: 40px;
+}
+.mark {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: #c8eda1;
+  color: #173124;
+  border-radius: 13px;
+  font-size: 34px;
+  font-weight: bold;
+  line-height: 1;
+}
+h1 {
+  font-size: 29px;
+  letter-spacing: -1.3px;
+  margin: 0;
+  font-weight: 600;
+}
+#badge {
+  margin-left: auto;
+  border: 1px solid #475747;
+  border-radius: 24px;
+  padding: 6px 13px;
+  font-size: 12px;
+  color: #d0dfcc;
+}
+.signature {
+  background: #19261e;
+  border: 1px solid #354437;
+  border-radius: 20px;
+  padding: 24px;
+}
+h2 {
+  font-size: 20px;
+  font-weight: 550;
+  margin: 0;
+  letter-spacing: -0.6px;
+}
+#model-setup {
+  border-top: 1px solid #354437;
+  padding: 16px 0 20px;
+}
+#model-setup p {
+  margin: 6px 0;
+}
+#download {
+  margin-top: 6px;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.eyeline {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+#speaker {
+  color: #c7e9a3;
+  font-size: 14px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 84px 1fr 36px;
+  gap: 12px;
+  align-items: center;
+  min-height: 35px;
+  font-size: 14px;
+}
+.track {
+  height: 7px;
+  border-radius: 8px;
+  background: #304234;
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  background: #c4eb9b;
+  border-radius: 8px;
+  transition: width 0.25s;
+}
+.num {
+  font-size: 12px;
+  text-align: right;
+  color: #b1c0ac;
+  font-variant-numeric: tabular-nums;
+}
+.controls {
+  margin: 24px 0;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.controls div {
+  flex: 1;
+  min-width: 150px;
+}
+button,
+select,
+input {
+  font: inherit;
+}
+button {
+  border: 0;
+  background: #c7eca3;
+  color: #15281b;
+  border-radius: 12px;
+  padding: 14px 18px;
+  font-weight: 650;
+  cursor: pointer;
+}
+button:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #d5f4c1;
+  outline-offset: 3px;
+}
+p,
+small,
+footer {
+  color: #a6b6a8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+p {
+  margin: 5px 0;
+}
+#source {
+  font-size: 14px;
+}
+details {
+  border-top: 1px solid #344537;
+}
+summary {
+  cursor: pointer;
+  padding: 16px 0;
+}
+fieldset {
+  padding: 0 0 16px;
+  margin: 0;
+  border: 0;
+}
+label {
+  display: block;
+  font-size: 14px;
+  margin: 10px 0;
+}
+select,
+input:not([type="checkbox"]) {
+  width: 100%;
+  background: #19261e;
+  color: inherit;
+  border: 1px solid #465747;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 6px 0;
+}
+input[type="checkbox"] {
+  accent-color: #c7eca3;
+}
+.link {
+  background: transparent;
+  color: #c7eca3;
+  font-size: 12px;
+  padding: 6px;
+}
+footer {
+  align-items: flex-start;
+  justify-content: space-between;
+  border-top: 1px solid #344537;
+  padding-top: 16px;
+  font-size: 12px;
+}
+@media (max-width: 380px) {
+  main {
+    padding: 18px 12px;
+  }
+  .signature {
+    padding: 16px;
+  }
+  .row {
+    grid-template-columns: 72px 1fr 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}

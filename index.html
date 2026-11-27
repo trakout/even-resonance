@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101914" />
+    <title>Resonance</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="mark" aria-hidden="true">∿</span>
+        <h1>Resonance</h1>
+        <span id="badge">Standby</span>
+      </header>
+      <section id="model-setup" aria-labelledby="model-heading">
+        <h2 id="model-heading">Offline models</h2>
+        <p id="model-status" role="status">Checking this phone…</p>
+        <button id="download" type="button" hidden>Download models</button>
+      </section>
+      <section class="signature">
+        <div class="eyeline">
+          <h2>Vocal signature</h2>
+          <span id="speaker">Listening off</span>
+        </div>
+        <div id="bars"></div>
+        <p id="pitch" hidden></p>
+      </section>
+      <div class="controls">
+        <button id="start" type="button">Start listening</button>
+        <div>
+          <span id="source">On this phone</span>
+          <p id="status" role="status">
+            Connect your G2 or select a WAV to replay.
+          </p>
+        </div>
+      </div>
+      <details id="settings">
+        <summary>Session settings</summary>
+        <fieldset id="choices">
+          <label
+            >Inference<select id="mode">
+              <option value="phone">On this phone</option>
+              <option value="hybrid">Phone speakers · server emotions</option>
+              <option value="server">Both models on my server</option>
+            </select></label
+          >
+          <div id="connection" hidden>
+            <label
+              >Server origin<input
+                id="origin"
+                type="url"
+                placeholder="https://resonance.example.org" /></label
+            ><label
+              >Server key<input id="key" type="password" autocomplete="off"
+            /></label>
+            <p>
+              Live microphone audio is sent to this server during the session.
+            </p>
+          </div>
+          <label class="toggle"
+            ><input type="checkbox" id="pitch-toggle" />Show pitch
+            movement</label
+          >
+          <label
+            >Replay a test recording<input
+              id="wav"
+              type="file"
+              accept=".wav,audio/wav"
+          /></label>
+          <small
+            >16 kHz mono PCM16 WAV. Clear the file to use the G2
+            microphone.</small
+          ><button class="link" id="clear" type="button">
+            Clear recording
+          </button>
+          <details>
+            <summary>Model files</summary>
+            <p>
+              To install offline, select the ONNX files from your phone and tap
+              Save models. Clearing the Even app’s data can remove saved models.
+            </p>
+            <label
+              >LS-EEND AMI<input type="file" id="speaker-file" accept=".onnx"
+            /></label>
+            <label
+              >emotion2vec+ Base<input
+                type="file"
+                id="emotion-file"
+                accept=".onnx"
+            /></label>
+          </details>
+        </fieldset>
+      </details>
+      <footer>
+        <span>Inference timing · p95</span><span id="timing">—</span>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

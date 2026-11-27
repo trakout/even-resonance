@@ -1,0 +1,18 @@
+{
+  "speaker": {
+    "repo": "GradientDescent2718/LS-EEND-ONNX",
+    "revision": "cc40a1e1242c148fbbc15c132e43b8ac15056e53",
+    "path": "AMI/ls_eend_ami_step.onnx",
+    "file": "ls_eend_ami_step.onnx",
+    "bytes": 44480761,
+    "sha256": "5a2b813ffe41170e40d0fc08a6eb1699e579e377af30c7962d07885608a6aa77"
+  },
+  "emotion": {
+    "repo": "PenxPen/emotion2vec-plus-base-onnx",
+    "revision": "6e03d5fdfc7ff62274da9cd51f32e5d88d48a42c",
+    "path": "emotion2vec_plus_base.onnx",
+    "file": "emotion2vec_plus_base.onnx",
+    "bytes": 373129993,
+    "sha256": "218bb55eae31380df218724a27d78c94f8a91bc2bce0d530d3a6afc173f1f9ee"
+  }
+}

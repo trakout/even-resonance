@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.ehpk
+/models/*
+!/models/*.onnx
+.env
+release/
+__pycache__/
