@@ -29,12 +29,12 @@ const bin = requireSim.resolve(
     executable,
 );
 const html = await readFile(join(dist, "index.html"), "utf8");
+const appPath = "/apps/resonance/";
 const mime = {
   ".html": "text/html",
   ".js": "text/javascript",
-  ".mjs": "text/javascript",
   ".css": "text/css",
-  ".wasm": "application/wasm",
+  // Leave .mjs and .wasm as generic bytes, as a minimal phone host may do.
 };
 const wave = Buffer.alloc(44 + 32000 * 20);
 wave.write("RIFF");
@@ -76,9 +76,11 @@ try {
 let observed = {},
   sim,
   childError;
+const moduleRequests = [];
 const server = createServer(async (req, res) => {
   try {
     const path = new URL(req.url, "http://localhost").pathname;
+    if (path.endsWith(".mjs")) moduleRequests.push(path);
     if (path === "/observe" && req.method === "POST") {
       let body = "";
       for await (const chunk of req) body += chunk;
@@ -101,14 +103,15 @@ const server = createServer(async (req, res) => {
       res.end(bootstrap);
       return;
     }
-    const name = resolve(dist, "." + (path === "/" ? "/index.html" : path));
+    if (!path.startsWith(appPath)) throw Error();
+    const name = resolve(dist, path.slice(appPath.length) || "index.html");
     if (!name.startsWith(dist + sep)) throw Error();
     res.setHeader(
       "Content-Type",
       mime[extname(name)] || "application/octet-stream",
     );
     res.end(
-      path === "/"
+      path === appPath
         ? html.replace(
             "</body>",
             '<script type="module" src="/fixture.js"></script></body>',
@@ -124,6 +127,8 @@ async function until(test, label) {
   for (let i = 0; i < 160; i++) {
     if (childError) throw childError;
     if (observed.error) throw Error(observed.error);
+    assert.deepEqual(moduleRequests, [], "The WebView requested a separate .mjs loader");
+    if (/no available backend/i.test(observed.status)) throw Error(observed.status);
     if (await test()) return;
     await delay(250);
   }
@@ -149,7 +154,7 @@ try {
       join(temp, "settings.json"),
       "--automation-port",
       String(port),
-      "http://127.0.0.1:" + server.address().port + "/",
+      "http://127.0.0.1:" + server.address().port + appPath,
     ],
     { stdio: ["ignore", "ignore", "inherit"] },
   );

@@ -44,7 +44,6 @@ export class Device {
       type: "init",
       kind,
       file,
-      runtime: new URL("./runtime/", document.baseURI).href,
     });
   }
   push(samples: Float32Array) {

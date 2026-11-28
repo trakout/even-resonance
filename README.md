@@ -18,7 +18,7 @@ npm test
 npm run package
 ```
 
-The installable output is `resonance.ehpk` (about 2.6 MB). It contains the UI and ONNX Runtime. In phone mode, **Download models** fetches 417.6 MB from the public GitHub LFS files in this repository. Release builds use the exact build commit. Developer builds use `master` by default and accept `VITE_MODEL_REF` to select a commit. During development Vite serves the local LFS checkout when available. Set `VITE_MODEL_REF` to exercise the GitHub download path in the simulator.
+The installable output is `resonance.ehpk` (about 3.5 MB). It contains the UI and ONNX Runtime. In phone mode, **Download models** fetches 417.6 MB from the public GitHub LFS files in this repository. Release builds use the exact build commit. Developer builds use `master` by default and accept `VITE_MODEL_REF` to select a commit. During development Vite serves the local LFS checkout when available. Set `VITE_MODEL_REF` to exercise the GitHub download path in the simulator.
 
 Each model becomes available for offline inference after its byte count and SHA-256 match the catalog and the WebView has saved it. A retry skips completed models. The app checks the cache on launch and requests persistent storage when the host supports it. Even Hub and the phone OS control retention. Clearing app data, eviction or an origin change can require another download. Test retention and screen-locked capture in an installed beta on the target phone. [Even storage guidance](https://github.com/even-realities/everything-evenhub/blob/main/plugins/everything-evenhub/skills/device-features/SKILL.md#local-storage) · [WebKit storage policy](https://webkit.org/blog/14403/updates-to-storage-policy/)
 
@@ -72,4 +72,6 @@ For a real browser integration check, build the app, install a Playwright Chromi
 
 ## Publish a version
 
-Manually dispatch **Release Resonance** on the default branch. Select a SemVer bump and optionally the server origin for that build. The first version is v0.1.0. The job tests both runtimes, verifies real weights, exercises the built UI, stamps the app version, and publishes the package, portable server source bundle, model manifest, notices and checksums in one GitHub release. A rerun resumes its own draft. Even Hub beta installation and store submission are separate operations.
+Manually dispatch **Release Resonance** on the default branch. Select a SemVer bump and optionally the server origin for that build. The first version is v0.1.0. The job tests both runtimes, verifies real weights, exercises the built UI, stamps the app version, and publishes the package, portable server source bundle, model manifest, notices and checksums in one GitHub release. A rerun resumes its own draft.
+
+Check **Upload to Even Hub** to also upload the released package as a private build. The checkbox defaults to off. The owner can install the build from **Me → Apps → Private builds** in the Even Realities app. If the upload fails, use **Re-run failed jobs** on the same workflow run to retry with the published package. [Even Hub build documentation](https://hub.evenrealities.com/docs/cli/builds)

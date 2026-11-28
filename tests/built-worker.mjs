@@ -1,5 +1,5 @@
 // Exercise the exact worker module, WASM loader and binary from dist/ without
-// a browser or network server. The cache and message port stand in for Web APIs.
+// a browser or network server. Local files stand in for the WebView's assets.
 import {
   Worker,
   isMainThread,
@@ -7,12 +7,27 @@ import {
   workerData,
 } from "node:worker_threads";
 import { readdir } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { fixtures, expected } from "./graphs.mjs";
 if (!isMainThread) {
   globalThis.self = globalThis;
+  globalThis.WorkerGlobalScope = class {};
+  // The browser WASM loader uses XMLHttpRequest for file: URLs in this harness.
+  globalThis.XMLHttpRequest = class {
+    open(method, url) {
+      assert.equal(method, "GET");
+      this.url = new URL(url);
+      assert.equal(this.url.protocol, "file:");
+    }
+    send() {
+      this.response = Uint8Array.from(readFileSync(this.url)).buffer;
+      this.status = 200;
+      this.onload?.();
+    }
+  };
   globalThis.postMessage = (value) => parentPort.postMessage(value);
   globalThis.caches = {
     open: async () => ({ match: async () => new Response(workerData.weights) }),
@@ -65,7 +80,6 @@ if (!isMainThread) {
         worker.postMessage({
           type: "init",
           kind,
-          runtime: pathToFileURL(resolve("dist/runtime") + "/").href,
         });
       });
       if (kind === "speaker") assert.deepEqual(reply.slots, [1]);

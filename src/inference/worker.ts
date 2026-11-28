@@ -1,11 +1,12 @@
 import * as ort from "onnxruntime-web/wasm";
+import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { Features } from "../audio/Features.ts";
 import { Tagger, classify, type Graph } from "./Models.ts";
 import { loadAsset, type Kind } from "./Assets.ts";
 import { validateScores } from "./Signature.ts";
 
 type Message =
-  | { type: "init"; kind: Kind; runtime: string; file?: File }
+  | { type: "init"; kind: Kind; file?: File }
   | { type: "pcm"; samples: Float32Array }
   | { type: "score"; samples: Float32Array };
 let graph: Graph;
@@ -17,10 +18,8 @@ async function handle(msg: Message) {
   if (msg.type === "init") {
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.proxy = false;
-    ort.env.wasm.wasmPaths = {
-      wasm: msg.runtime + "ort-wasm-simd-threaded.wasm",
-      mjs: msg.runtime + "ort-wasm-simd-threaded.mjs",
-    };
+    // ORT embeds the JS loader in this worker. Only the WASM binary needs a URL.
+    ort.env.wasm.wasmPaths = { wasm: new URL(wasmUrl, import.meta.url).href };
     const bytes = await loadAsset(
       msg.kind,
       (text) => self.postMessage({ type: "status", text }),
