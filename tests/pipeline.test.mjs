@@ -73,6 +73,43 @@ test("two solo seconds precede scoring, smoothing stays within a turn and hidden
   assert.throws(() => validateScores([1, 2]));
   assert.throws(() => validateScores(Array(9).fill(NaN)));
 });
+test("the last solo speaker keeps delayed scores through pauses until ten seconds of silence", () => {
+  const turns = new Turns();
+  let frame = 0;
+  const next = (slots, eligible) => turns.activity(slots, frame++ * STEP, eligible);
+  for (let i = 0; i < 19; i++) next(i === 10 ? [] : [1]);
+  const first = next([1]);
+  assert.ok(first, "a short pause inside the analysis window should allow a score");
+  for (let i = 0; i < 15; i++) assert.equal(next([]), null);
+  assert.ok(turns.accept(first, expected));
+  assert.deepEqual(turns.state.speakers, [1]);
+  assert.deepEqual(turns.state.scores, expected);
+  assert.equal(next([1], false), null);
+  assert.deepEqual(turns.state.scores, expected);
+  for (let i = 0; i < 99; i++) assert.equal(next([]), null);
+  assert.deepEqual(turns.state.scores, expected);
+  next([]);
+  assert.deepEqual(turns.state.speakers, []);
+  assert.equal(turns.state.scores, null);
+  assert.equal(turns.accept(first, expected), false);
+});
+
+test("a pending result cannot cross a speaker change, overlap, or a gap in the timeline", () => {
+  for (const interruption of [[2], [1, 2], "gap"]) {
+    const turns = new Turns();
+    let request;
+    for (let i = 0; i < 20; i++) request = turns.activity([1], i * STEP);
+    assert.ok(request);
+    if (interruption === "gap") turns.activity([1], 21 * STEP);
+    else {
+      turns.activity(interruption, 20 * STEP);
+      turns.activity([1], 21 * STEP);
+    }
+    assert.equal(turns.accept(request, expected), false);
+    assert.equal(turns.state.scores, null);
+  }
+});
+
 test("flat pitch and a rising octave are distinguishable on voiced windows", () => {
   const flat = tone(WINDOW);
   assert(Math.abs(pitchMovement(flat)) < 0.1);

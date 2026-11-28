@@ -1,4 +1,8 @@
-import { HOP, STEP, WINDOW } from "../audio/Audio.ts";
+import { HOP, RATE, STEP, WINDOW } from "../audio/Audio.ts";
+
+const holdTime = 10 * RATE;
+const framesPerWindow = WINDOW / STEP;
+const minimumVoicedFrames = Math.ceil(framesPerWindow * 0.75);
 
 export const labels = [
   "Anger",
@@ -32,8 +36,8 @@ export function validateScores(values: readonly number[]) {
 export class Turns {
   state: Signature = { speakers: [], scores: null, end: 0 };
   private turn = 0;
-  private start = 0;
-  private eligible = false;
+  private lastSpeechEnd = 0;
+  private voicedFrames: boolean[] = [];
   private lastRequest = -Infinity;
   private lastResult = -1;
   private numbers = new Map<number, number>();
@@ -48,25 +52,33 @@ export class Turns {
       return this.numbers.get(slot)!;
     });
     const end = start + STEP;
-    if (
-      speakers.join() !== this.state.speakers.join() ||
-      start !== this.state.end ||
-      eligible !== this.eligible
-    ) {
-      this.eligible = eligible;
+    const continuous = start === this.state.end;
+    const holding =
+      !speakers.length &&
+      continuous &&
+      this.state.speakers.length === 1 &&
+      end - this.lastSpeechEnd < holdTime;
+    const displayed = holding ? this.state.speakers : speakers;
+    if (!continuous || displayed.join() !== this.state.speakers.join()) {
       this.turn++;
-      this.start = start;
+      this.voicedFrames = [];
       this.lastRequest = -Infinity;
-      this.state = { speakers, end, scores: null };
-    } else {
-      this.state.end = end;
-      if (end - this.lastResult > 3 * HOP) this.state.scores = null;
+      this.lastResult = -1;
+      this.state = { speakers: displayed, end, scores: null };
     }
+    this.state.end = end;
+    if (speakers.length) this.lastSpeechEnd = end;
+    if (displayed.length !== 1) return null;
+
+    // Keep the display through silence, but only classify a mostly voiced window.
+    const voiced = eligible && speakers.length === 1;
+    this.voicedFrames.push(voiced);
+    if (this.voicedFrames.length > framesPerWindow) this.voicedFrames.shift();
     if (
-      !eligible ||
-      speakers.length !== 1 ||
-      end - this.start < WINDOW ||
-      end - this.lastRequest < HOP
+      !voiced ||
+      end - this.lastRequest < HOP ||
+      this.voicedFrames.length < framesPerWindow ||
+      this.voicedFrames.filter(Boolean).length < minimumVoicedFrames
     )
       return null;
     this.lastRequest = end;
@@ -76,8 +88,8 @@ export class Turns {
     validateScores(scores);
     if (
       this.turn !== req.turn ||
-      req.end <= this.lastResult ||
-      this.state.end - req.end > HOP * 2
+      req.speaker !== this.state.speakers[0] ||
+      req.end <= this.lastResult
     )
       return false;
     this.lastResult = req.end;

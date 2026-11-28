@@ -201,6 +201,17 @@ input[type="checkbox"] {
   font-size: 12px;
   padding: 6px;
 }
+#file-copies a {
+  display: block;
+  width: fit-content;
+  padding: 5px;
+  color: #c7eca3;
+}
+#caption {
+  color: #ecf3e9;
+  text-align: right;
+  font-size: 16px;
+}
 footer {
   align-items: flex-start;
   justify-content: space-between;

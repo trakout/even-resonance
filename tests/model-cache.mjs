@@ -42,6 +42,7 @@ const app = await preview({
 });
 const origin = app.resolvedUrls.local[0];
 const profile = await mkdtemp(join(tmpdir(), "resonance-cache-"));
+const phoneFiles = await mkdtemp(join(tmpdir(), "resonance-files-"));
 const launch = () =>
   chromium.launchPersistentContext(profile, {
     executablePath: process.env.BROWSER_BIN || undefined,
@@ -91,16 +92,28 @@ try {
   await page.goto(origin);
   await page.getByText(ready).waitFor();
   assert.equal(await page.locator("#start").isEnabled(), true);
+  await page.locator("#settings > summary").click();
+  await page.locator("#model-files > summary").click();
+  await page.locator("#prepare-copies").click();
+  for (const file of files) {
+    const saved = page.waitForEvent("download");
+    await page.locator('#file-copies a[download="' + file + '"]').click();
+    await (await saved).saveAs(join(phoneFiles, file));
+  }
   await page.evaluate(() => caches.delete("resonance-models-v1"));
   await page.reload();
   await page.getByRole("button", { name: "Download models" }).waitFor();
   assert.equal(await page.locator("#start").isDisabled(), true);
+  await page.locator("#restore-files").setInputFiles(files.map((f) => join(phoneFiles, f)));
+  await page.getByText(ready).waitFor({ timeout: 90000 });
+  assert.equal(await page.locator("#start").isEnabled(), true);
   assert.deepEqual(outbound, []);
   console.log(
-    "Verified opt-in installation, checksum failure, retry, offline cold start and cache loss.",
+    "Verified installation, checksum retry, offline cold start and restoring both exported phone files without network access.",
   );
 } finally {
   await context?.close();
   await app.close();
   await rm(profile, { recursive: true, force: true });
+  await rm(phoneFiles, { recursive: true, force: true });
 }

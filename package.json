@@ -17,7 +17,11 @@
   "dependencies": {
     "@evenrealities/even_hub_sdk": "0.0.14",
     "@noble/hashes": "2.0.1",
-    "onnxruntime-web": "1.31.1"
+    "onnxruntime-web": "1.31.1",
+    "parakeet.js": "1.4.4"
+  },
+  "overrides": {
+    "parakeet.js": { "onnxruntime-web": "$onnxruntime-web" }
   },
   "devDependencies": {
     "@evenrealities/evenhub-cli": "0.2.0",

@@ -73,11 +73,8 @@ for (let i = 0; i < audio.length; i += STEP) {
     if (!act) continue;
     tagged++;
     const end = act.start + STEP;
-    const req = turns.activity(
-      audible(ring.slice(act.start, end)) ? act.slots : [],
-      act.start,
-      act.eligible,
-    );
+    const activeSlots = audible(ring.slice(act.start, end)) ? act.slots : [];
+    const req = turns.activity(activeSlots, act.start, act.eligible);
     if (req) {
       const t = performance.now();
       const scores = await classify(
@@ -91,7 +88,8 @@ for (let i = 0; i < audio.length; i += STEP) {
       windows++;
     }
     if (refPath) {
-      const observed = turns.state.speakers;
+      // A held display during a pause is not a diarization prediction.
+      const observed = activeSlots.length ? turns.state.speakers : [];
       const refsNow = refs.filter(
         (r) => r.start <= act.start / RATE && r.end > act.start / RATE,
       );

@@ -7,6 +7,7 @@ import { expected } from "./graphs.mjs";
 test("lens shows seven relative bars, clears overlap and serializes the newest SDK update", async () => {
   let event,
     taps = 0,
+    toggles = 0,
     exit,
     release;
   const sent = [],
@@ -14,6 +15,14 @@ test("lens shows seven relative bars, clears overlap and serializes the newest S
   const bridge = {
     createStartUpPageContainer: async (m) => {
       assert.equal(m.textObject[0].isEventCapture, 1);
+      assert.equal(m.menuObject.menuItems[0].itemName, "Toggle captions");
+      const [emotions, captions] = m.textObject;
+      assert.equal(captions.containerName, "captions");
+      assert.equal(captions.textColor, emotions.textColor);
+      assert.equal(captions.content.trim(), "");
+      assert(emotions.yPosition + emotions.height <= captions.yPosition);
+      assert(captions.xPosition + captions.width >= 568);
+      assert(captions.yPosition + captions.height >= 280);
       return 0;
     },
     onEvenHubEvent: (fn) => {
@@ -36,7 +45,10 @@ test("lens shows seven relative bars, clears overlap and serializes the newest S
     () => {},
     () => taps++,
     () => {},
+    () => toggles++,
   );
+  event({ menuItemClickEvent: { itemID: 1 } });
+  assert.equal(toggles, 1);
   event({ textEvent: {} });
   event({ sysEvent: { eventType: OsEventTypeList.DOUBLE_CLICK_EVENT } });
   assert.equal(taps, 1);
@@ -57,4 +69,27 @@ test("lens shows seven relative bars, clears overlap and serializes the newest S
   );
   lens.close();
   assert.deepEqual(unsubs, [1, 2]);
+});
+
+test("native captions update and clear without redrawing the speaker", async () => {
+  const changes = [];
+  const bridge = {
+    textContainerUpgrade: async ({ containerName, content }) => {
+      changes.push([containerName, content]);
+      return true;
+    },
+  };
+  const lens = new Lens(bridge);
+  lens.draw("S1");
+  await delay(0);
+  lens.draw("S1", "Please bring the notebook.");
+  await delay(0);
+  lens.draw("S1", "");
+  await delay(0);
+  assert.deepEqual(changes, [
+    ["signature", "S1"],
+    ["captions", "Please bring the notebook."],
+    ["captions", " "],
+  ]);
+  lens.close();
 });

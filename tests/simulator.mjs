@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createRequire } from "node:module";
+import { createReadStream } from "node:fs";
 import { readFile, writeFile, mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join, extname, sep } from "node:path";
@@ -12,6 +13,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fixtures } from "./graphs.mjs";
 
 const maps = JSON.parse(await readFile("models.json", "utf8"));
+const speechFile = process.env.CAPTION_TEST_WAV;
+const captionMaps = speechFile ? JSON.parse(await readFile("caption-models.json", "utf8")) : {};
 const graphs = fixtures(),
   dist = resolve("dist"),
   temp = await mkdtemp(join(tmpdir(), "resonance-sim-"));
@@ -55,7 +58,7 @@ const bootstrap = `
 (async()=>{
 try {
   const cache=await caches.open('resonance-models-v1');
-  const maps=${JSON.stringify(maps)};
+  const maps=${JSON.stringify({ ...maps, ...captionMaps })};
   for(const [kind,a] of Object.entries(maps)){
     const response=await fetch('/fixture/'+kind);
     await cache.put('https://huggingface.co/'+a.repo+'/resolve/'+a.revision+'/'+a.path,response);
@@ -67,6 +70,9 @@ try {
   let old='';
   const report=()=>{
     const state={badge:document.querySelector('#badge').textContent,speaker:document.querySelector('#speaker').textContent,
+      ready:document.querySelector('#model-status').textContent.startsWith('Ready for offline'),
+      captionsEnabled:document.querySelector('#captions-toggle').checked,caption:document.querySelector('#caption').textContent,
+      captionStatus:document.querySelector('#caption-status').textContent,
       score:document.querySelector('.row:nth-child(4) .num')?.textContent,status:document.querySelector('#status').textContent};
     const json=JSON.stringify(state);if(old!==json){old=json;fetch('/observe',{method:'POST',body:json});}
   };
@@ -89,11 +95,17 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (path === "/fixture/tone.wav") {
-      res.end(wave);
+      res.end(speechFile ? await readFile(speechFile) : wave);
       return;
     }
     if (path.startsWith("/fixture/")) {
-      const g = graphs[path.slice(9)];
+      const key = path.slice(9);
+      if (Object.hasOwn(captionMaps, key)) {
+        createReadStream(join("models", captionMaps[key].file))
+          .on("error", () => res.destroy()).pipe(res);
+        return;
+      }
+      const g = graphs[key];
       if (!g) throw Error();
       res.end(g);
       return;
@@ -127,6 +139,7 @@ async function until(test, label) {
   for (let i = 0; i < 160; i++) {
     if (childError) throw childError;
     if (observed.error) throw Error(observed.error);
+    if (observed.captionStatus?.startsWith("Captions unavailable")) throw Error(observed.captionStatus);
     assert.deepEqual(moduleRequests, [], "The WebView requested a separate .mjs loader");
     if (/no available backend/i.test(observed.status)) throw Error(observed.status);
     if (await test()) return;
@@ -162,7 +175,7 @@ try {
   sim.on("exit", (code) => (childError = Error("Simulator exited " + code)));
   await until(
     async () =>
-      observed.status === "G2 ready" &&
+      observed.status === "G2 ready" && observed.ready &&
       (await fetch(api + "ping")
         .then((r) => r.ok)
         .catch(() => false)),
@@ -180,26 +193,37 @@ try {
     }
     return png;
   };
-  const click = async () => {
+  const input = async (action) => {
     const r = await fetch(api + "input", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "click" }),
+      body: JSON.stringify({ action }),
     });
     assert(r.ok);
   };
+  if (speechFile) {
+    await input("context_menu");
+    await delay(350);
+    await input("down");
+    await input("down");
+    await input("click");
+    await until(() => observed.captionsEnabled && observed.ready, "Native captions toggle");
+    assert.equal(observed.caption, "");
+    await delay(1000); // let the OS finish dismissing the overlay before tapping
+  }
   const idle = await screenshot("standby");
-  await click();
+  await input("click");
   await until(
-    () => observed.speaker === "S1" && observed.score === "50%",
+    () => observed.speaker === "S1" && observed.score === "50%" &&
+      (!speechFile || observed.caption?.toLowerCase().includes(process.env.CAPTION_TEST_WORD || "notebook")),
     "Speaker and seven emotion bars",
   );
   await delay(350);
   const active = await screenshot("signature");
   assert(!idle.equals(active), "Lens did not update");
-  await click();
+  await input("click");
   await until(
-    () => observed.badge === "Standby" && observed.score === "—",
+    () => observed.badge === "Standby" && observed.score === "—" && !observed.caption,
     "Pause",
   );
   await delay(350);

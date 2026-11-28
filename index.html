@@ -28,6 +28,7 @@
         </div>
         <div id="bars"></div>
         <p id="pitch" hidden></p>
+        <p id="caption" aria-live="polite" hidden></p>
       </section>
       <div class="controls">
         <button id="start" type="button">Start listening</button>
@@ -40,6 +41,9 @@
       </div>
       <details id="settings">
         <summary>Session settings</summary>
+        <label class="toggle"><input type="checkbox" id="captions-toggle" />
+          English captions on glasses</label>
+        <p id="caption-status" role="status" hidden></p>
         <fieldset id="choices">
           <label
             >Inference<select id="mode">
@@ -77,21 +81,13 @@
           ><button class="link" id="clear" type="button">
             Clear recording
           </button>
-          <details>
+          <details id="model-files">
             <summary>Model files</summary>
-            <p>
-              To install offline, select the ONNX files from your phone and tap
-              Save models. Clearing the Even app’s data can remove saved models.
-            </p>
-            <label
-              >LS-EEND AMI<input type="file" id="speaker-file" accept=".onnx"
-            /></label>
-            <label
-              >emotion2vec+ Base<input
-                type="file"
-                id="emotion-file"
-                accept=".onnx"
-            /></label>
+            <label>Restore from Files or Downloads
+              <input type="file" id="restore-files" accept=".onnx,.txt" multiple />
+            </label>
+            <button type="button" class="link" id="prepare-copies" hidden>Prepare copies to save to phone</button>
+            <div id="file-copies" aria-live="polite"></div>
           </details>
         </fieldset>
       </details>

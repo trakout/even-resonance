@@ -2,12 +2,14 @@ import {
   CreateStartUpPageContainer,
   TextContainerProperty,
   TextContainerUpgrade,
+  MenuContainerProperty,
+  MenuItemProperty,
   OsEventTypeList,
   DeviceConnectType,
   AudioInputSource,
   type EvenAppBridge,
 } from "@evenrealities/even_hub_sdk";
-import { labels, scoreIndices } from "../inference/Signature.ts";
+import { scoreIndices } from "../inference/Signature.ts";
 import type { Frame } from "../inference/Session.ts";
 
 export function lensText(frame: Frame, state: string) {
@@ -39,6 +41,8 @@ export class Lens {
   private bridge: EvenAppBridge;
   private latest = "";
   private sent = "";
+  private caption = "";
+  private sentCaption = "";
   private sending = false;
   private disposed = false;
   private unsub: (() => void)[] = [];
@@ -50,10 +54,16 @@ export class Lens {
     audio: (b: Uint8Array) => void,
     tap: () => void,
     stop: () => void,
+    toggleCaptions: () => void,
   ) {
     const result = await this.bridge.createStartUpPageContainer(
       new CreateStartUpPageContainer({
-        containerTotalNum: 1,
+        containerTotalNum: 2,
+        menuObject: new MenuContainerProperty({
+          menuItems: [
+            new MenuItemProperty({ itemID: 1, itemName: "Toggle captions" }),
+          ],
+        }),
         textObject: [
           new TextContainerProperty({
             containerID: 1,
@@ -61,9 +71,19 @@ export class Lens {
             xPosition: 8,
             yPosition: 4,
             width: 560,
-            height: 280,
+            height: 166,
             isEventCapture: 1,
             content: "Resonance\nTap to start",
+          }),
+          new TextContainerProperty({
+            containerID: 2,
+            containerName: "captions",
+            xPosition: 280,
+            yPosition: 174,
+            width: 288,
+            height: 108,
+            isEventCapture: 0,
+            content: " ",
           }),
         ],
       }),
@@ -71,6 +91,10 @@ export class Lens {
     if (result !== 0) throw Error("Could not open the G2 display");
     this.unsub.push(
       this.bridge.onEvenHubEvent((e) => {
+        if (e.menuItemClickEvent) {
+          if (e.menuItemClickEvent.itemID === 1) toggleCaptions();
+          return;
+        }
         if (e.audioEvent) {
           audio(e.audioEvent.audioPcm);
           return;
@@ -102,13 +126,14 @@ export class Lens {
   mic(on: boolean) {
     return this.bridge.audioControl(on, AudioInputSource.Glasses);
   }
-  draw(value: string) {
+  draw(value: string, caption = "") {
     this.latest = value;
+    this.caption = caption;
     if (
       !this.sending &&
       !this.retry &&
       !this.disposed &&
-      this.latest !== this.sent
+      (this.latest !== this.sent || this.caption !== this.sentCaption)
     )
       void this.flush();
   }
@@ -117,23 +142,38 @@ export class Lens {
     const next = this.latest;
     try {
       if (
-        await this.bridge.textContainerUpgrade(
+        next !== this.sent &&
+        (await this.bridge.textContainerUpgrade(
           new TextContainerUpgrade({
             containerID: 1,
             containerName: "signature",
             content: next,
           }),
-        )
+        ))
       )
         this.sent = next;
+      const caption = this.caption;
+      if (!this.disposed && caption !== this.sentCaption) {
+        const sent = await this.bridge.textContainerUpgrade(
+          new TextContainerUpgrade({
+            containerID: 2,
+            containerName: "captions",
+            content: caption || " ",
+          }),
+        );
+        if (sent) this.sentCaption = caption;
+      }
     } catch {
       /* Retry the newest frame after a temporary bridge failure. */
     } finally {
       this.sending = false;
-      if (!this.disposed && this.latest !== this.sent)
+      if (
+        !this.disposed &&
+        (this.latest !== this.sent || this.caption !== this.sentCaption)
+      )
         this.retry = setTimeout(() => {
           this.retry = undefined;
-          this.draw(this.latest);
+          this.draw(this.latest, this.caption);
         }, 150);
     }
   }

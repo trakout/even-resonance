@@ -1,0 +1,5 @@
+English captions use NVIDIA Parakeet TDT 0.6B v2, licensed under Creative Commons Attribution 4.0 International.
+Original model: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+License: https://creativecommons.org/licenses/by/4.0/
+Resonance uses Ivan Stupakov's INT8 ONNX export and tokenizer at revision 0bbb45a3365852604aef28b538a8f066f4ccaa85.
+Export: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx

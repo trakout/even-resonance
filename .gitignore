@@ -3,6 +3,7 @@ dist/
 *.ehpk
 /models/*
 !/models/*.onnx
+!/models/parakeet-tdt-v2-vocab.txt
 .env
 release/
 __pycache__/

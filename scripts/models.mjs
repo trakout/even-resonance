@@ -5,7 +5,8 @@ import { resolve, join, dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Writable } from "node:stream";
 import { randomUUID } from "node:crypto";
-const catalogPath = new URL("../models.json", import.meta.url);
+const catalogPath = new URL(process.argv.includes("--captions")
+  ? "../caption-models.json" : "../models.json", import.meta.url);
 const models = JSON.parse(await readFile(catalogPath));
 const dir = resolve(process.env.MODEL_DIR || "models");
 async function digest(path) {
@@ -72,7 +73,7 @@ async function install() {
   }
   if (process.argv.includes("--pin"))
     await writeFile(catalogPath, JSON.stringify(models, null, 2) + "\n");
-  console.log("Verified both model weights in " + dir);
+  console.log("Verified " + Object.keys(models).length + " model files in " + dir);
 }
 install().catch((e) => {
   console.error("Model preparation failed:", e.cause?.message || e.message);

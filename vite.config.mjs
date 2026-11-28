@@ -4,10 +4,18 @@ const sdkPackage = "@evenrealities/even_hub_sdk";
 const sdkEntry = normalizePath(fileURLToPath(import.meta.resolve(sdkPackage)));
 export default defineConfig({
   base: "./",
+  // Parakeet dynamically imports ORT's default entry. Use our packaged WASM
+  // backend for that import too, including in development.
+  resolve: {
+    alias: [{ find: /^onnxruntime-web$/, replacement: "onnxruntime-web/wasm" }],
+  },
   worker: { format: "es" },
   build: { target: "es2022" },
   // Vite discovers worker imports after the first tap unless prebundled on startup.
-  optimizeDeps: { include: ["onnxruntime-web/wasm"], exclude: [sdkPackage] },
+  optimizeDeps: {
+    include: ["onnxruntime-web/wasm"],
+    exclude: [sdkPackage, "parakeet.js"],
+  },
   plugins: [
     {
       name: "even-sdk-audio-privacy",

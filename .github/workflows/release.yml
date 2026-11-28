@@ -65,7 +65,7 @@ jobs:
           npm ci --prefix server
           npm test
           node --test server/test.mjs
-          jq -r '.[] | "\(.sha256)  models/\(.file)"' models.json | sha256sum --check --strict
+          jq -r '.[] | "\(.sha256)  models/\(.file)"' models.json caption-models.json | sha256sum --check --strict
           node scripts/smoke-weights.mjs
           export RELEASE_VERSION="${TAG#v}"
           npm run package

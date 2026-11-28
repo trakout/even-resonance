@@ -1,0 +1,26 @@
+{
+  "asrEncoder": {
+    "repo": "istupakov/parakeet-tdt-0.6b-v2-onnx",
+    "revision": "0bbb45a3365852604aef28b538a8f066f4ccaa85",
+    "path": "encoder-model.int8.onnx",
+    "file": "parakeet-tdt-v2-encoder-model.int8.onnx",
+    "bytes": 652184014,
+    "sha256": "3e0581fda6ab843888b51e56d7ee78b6d5bc3237ec113af1f732d1d5286aa155"
+  },
+  "asrDecoder": {
+    "repo": "istupakov/parakeet-tdt-0.6b-v2-onnx",
+    "revision": "0bbb45a3365852604aef28b538a8f066f4ccaa85",
+    "path": "decoder_joint-model.int8.onnx",
+    "file": "parakeet-tdt-v2-decoder_joint-model.int8.onnx",
+    "bytes": 8998286,
+    "sha256": "a449f49acd68979d418651dd2dcb737cc0f1bf0225e009e29ee326354edbf7d3"
+  },
+  "asrVocab": {
+    "repo": "istupakov/parakeet-tdt-0.6b-v2-onnx",
+    "revision": "0bbb45a3365852604aef28b538a8f066f4ccaa85",
+    "path": "vocab.txt",
+    "file": "parakeet-tdt-v2-vocab.txt",
+    "bytes": 9384,
+    "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
+  }
+}

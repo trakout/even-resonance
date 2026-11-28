@@ -8,6 +8,10 @@ import type { Mode } from "./inference/Remote.ts";
 import {
   installModel,
   installedModels,
+  allKinds,
+  captionKinds,
+  cachedAsset,
+  modelFilename,
   kinds,
   modelCache,
   modelSize,
@@ -21,30 +25,44 @@ const input = (id: string) => el<HTMLInputElement>(id);
 const mode = el<HTMLSelectElement>("mode");
 const button = el<HTMLButtonElement>("start");
 const downloadButton = el<HTMLButtonElement>("download");
+const captionsToggle = input("captions-toggle");
+const selectedFiles: Partial<Record<Kind, File>> = {};
+let captionText = "",
+  captionStatus = "",
+  captionRevision = 0;
+let bridge: Awaited<ReturnType<typeof waitForEvenAppBridge>> | undefined;
+let preferenceWrite = Promise.resolve();
+const captionKey = "resonance.captions.enabled";
+try {
+  captionsToggle.checked = localStorage.getItem(captionKey) === "true";
+} catch {}
 let installed: Kind[] = [],
   checked = false,
   installing = false;
 let modelMessage = "",
   refreshId = 0;
-const modelFile = (kind: Kind) => input(kind + "-file").files?.[0];
-function requiredModels(): Kind[] {
-  if (mode.value === "server") return [];
-  return mode.value === "phone" ? kinds : ["speaker"];
+const modelFile = (kind: Kind) => selectedFiles[kind];
+function baseModels(): Kind[] {
+  return mode.value === "phone"
+    ? [...kinds]
+    : mode.value === "hybrid"
+      ? ["speaker"]
+      : [];
 }
 const missingModels = () =>
-  requiredModels().filter((kind) => !installed.includes(kind));
-const needsSetup = () => missingModels().some((kind) => !modelFile(kind));
+  [...baseModels(), ...(captionsToggle.checked ? captionKinds : [])].filter(
+    (kind) => !installed.includes(kind),
+  );
+const available = (kind: Kind) => installed.includes(kind) || !!modelFile(kind);
+const needsSetup = () => baseModels().some((kind) => !available(kind));
 const mb = (bytes: number) => Math.ceil(bytes / 1e6);
 
 function showSetup() {
   const missing = missingModels();
-  el("model-setup").hidden = mode.value === "server";
+  el("model-setup").hidden = mode.value === "server" && !captionsToggle.checked;
+  el("prepare-copies").hidden = !installed.length;
   downloadButton.hidden = !checked || !missing.length;
-  downloadButton.textContent = installing
-    ? "Saving…"
-    : missing.some(modelFile)
-      ? "Save models"
-      : "Download models";
+  downloadButton.textContent = installing ? "Saving…" : "Download models";
   const total = missing.reduce((sum, kind) => sum + modelSize(kind), 0);
   el("model-status").textContent =
     modelMessage ||
@@ -76,7 +94,7 @@ async function refreshModels() {
   showSetup();
 }
 
-downloadButton.onclick = async () => {
+async function saveModels(localOnly: boolean) {
   if (installing || phase !== "idle") return;
   ++refreshId;
   installing = true;
@@ -87,7 +105,10 @@ downloadButton.onclick = async () => {
   try {
     const cache = await modelCache();
     installed = await installedModels(cache);
-    for (const kind of missingModels()) {
+    const targets = localOnly
+      ? allKinds.filter((kind) => modelFile(kind) && !installed.includes(kind))
+      : missingModels();
+    for (const kind of targets) {
       const total = mb(modelSize(kind));
       let lastMB = -1;
       const progress = (bytes: number) => {
@@ -98,9 +119,17 @@ downloadButton.onclick = async () => {
           `Saving ${names[kind]} · ${done} / ${total} MB`;
       };
       progress(0);
-      await installModel(cache, kind, progress, modelFile(kind));
+      try {
+        await installModel(cache, kind, progress, modelFile(kind));
+      } catch (error) {
+        if (
+          /failed verification|unexpected size/i.test((error as Error).message)
+        )
+          delete selectedFiles[kind];
+        throw error;
+      }
       installed.push(kind);
-      input(kind + "-file").value = "";
+      delete selectedFiles[kind];
     }
     installed = await installedModels(cache);
     modelMessage = "";
@@ -110,6 +139,63 @@ downloadButton.onclick = async () => {
     installing = false;
     showSetup();
   }
+}
+downloadButton.onclick = () => void saveModels(false);
+input("restore-files").onchange = async (event) => {
+  const picker = event.currentTarget as HTMLInputElement;
+  const picked = Array.from(picker.files || []);
+  picker.value = "";
+  const matches: Partial<Record<Kind, File>> = {};
+  for (const file of picked) {
+    // Size also identifies copies renamed by the phone. Installation verifies the digest.
+    const kind =
+      allKinds.find((k) => file.size === modelSize(k)) ??
+      allKinds.find((k) => file.name === modelFilename(k));
+    if (!kind) {
+      modelMessage = "Unrecognized model file: " + file.name;
+      showSetup();
+      return;
+    }
+    if (!installed.includes(kind)) matches[kind] = file;
+  }
+  Object.assign(selectedFiles, matches);
+  if (picked.length) await saveModels(true);
+};
+
+const backupLinks = el("file-copies");
+const backupButton = el<HTMLButtonElement>("prepare-copies");
+let backupGeneration = 0;
+function clearCopies() {
+  ++backupGeneration;
+  backupLinks.querySelectorAll("a").forEach((a) => URL.revokeObjectURL(a.href));
+  backupLinks.replaceChildren();
+  backupButton.disabled = false;
+}
+backupButton.onclick = async () => {
+  clearCopies();
+  const id = backupGeneration;
+  backupButton.disabled = true;
+  backupLinks.textContent = "Preparing local files…";
+  try {
+    for (const kind of installed) {
+      const blob = await (await cachedAsset(kind)).blob();
+      if (id !== backupGeneration) return;
+      if (!backupLinks.children.length) backupLinks.replaceChildren();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = modelFilename(kind);
+      link.textContent = "Save " + names[kind];
+      backupLinks.append(link);
+    }
+  } catch {
+    if (id === backupGeneration) {
+      clearCopies();
+      backupLinks.textContent = "Could not open the cached files. Try again.";
+    }
+  }
+};
+el<HTMLDetailsElement>("model-files").ontoggle = (e) => {
+  if (!(e.currentTarget as HTMLDetailsElement).open) clearCopies();
 };
 const status = (s: string) => {
   el("status").textContent = s;
@@ -122,6 +208,49 @@ let last = blank(),
   epoch = 0,
   timer: ReturnType<typeof setTimeout> | undefined;
 let watchdog: ReturnType<typeof setTimeout> | undefined;
+function syncCaptions() {
+  captionText = "";
+  captionStatus = "";
+  const enabled = captionsToggle.checked;
+  const ready = captionKinds.every(available);
+  if (enabled)
+    captionStatus = !ready
+      ? phase === "idle"
+        ? "Download or restore the caption files."
+        : "Pause and set up captions on the phone."
+      : phase === "live"
+        ? "Loading captions…"
+        : "";
+  current?.setCaptions(
+    enabled && ready && phase === "live" ? selectedFiles : null,
+    (text) => {
+      captionText = text;
+      captionStatus = "";
+      render(last);
+    },
+    (message) => {
+      captionStatus = message;
+      render(last);
+    },
+  );
+  render(last);
+}
+function setCaptionPreference(enabled: boolean) {
+  captionRevision++;
+  captionsToggle.checked = enabled;
+  try {
+    localStorage.setItem(captionKey, String(enabled));
+  } catch {}
+  if (bridge)
+    preferenceWrite = preferenceWrite
+      .then(async () => {
+        await bridge!.setLocalStorage(captionKey, String(enabled));
+      })
+      .catch(() => {});
+  syncCaptions();
+  showSetup();
+}
+captionsToggle.onchange = () => setCaptionPreference(captionsToggle.checked);
 function expectAudio() {
   clearTimeout(watchdog);
   watchdog = setTimeout(
@@ -156,6 +285,17 @@ for (const label of labels) {
 function render(frame: Frame) {
   last = frame;
   const live = phase === "live";
+  captionsToggle.disabled = installing;
+  el("caption").hidden = !captionsToggle.checked || !captionText;
+  el("caption").textContent = captionText;
+  const guidance =
+    phase === "idle"
+      ? checked && !captionKinds.every(available)
+        ? "Download or restore the caption files."
+        : ""
+      : captionStatus;
+  el("caption-status").hidden = !captionsToggle.checked || !guidance;
+  el("caption-status").textContent = guidance;
   el("speaker").textContent =
     frame.speakers.map((s) => "S" + s).join(" + ") ||
     (live ? "Listening" : "Listening off");
@@ -207,6 +347,7 @@ function render(frame: Frame) {
             ? "Set up models on phone"
             : "Tap to start",
     ),
+    live && captionsToggle.checked ? captionText : "",
   );
 }
 function stop(why = "Paused") {
@@ -220,6 +361,8 @@ function stop(why = "Paused") {
     void mic(false);
   }
   phase = "idle";
+  captionText = "";
+  captionStatus = "";
   status(why);
   render(blank());
   if (!document.hidden) void refreshModels();
@@ -251,8 +394,8 @@ async function start() {
         origin: input("origin").value.trim(),
         key: input("key").value,
         pitch: input("pitch-toggle").checked,
-        speakerFile: input("speaker-file").files?.[0],
-        emotionFile: input("emotion-file").files?.[0],
+        speakerFile: modelFile("speaker"),
+        emotionFile: modelFile("emotion"),
       },
       (f) => {
         if (epoch === id) render(f);
@@ -271,6 +414,7 @@ async function start() {
     await session.load();
     if (epoch !== id) return;
     phase = "live";
+    syncCaptions();
     status(
       warning ||
         (file
@@ -293,6 +437,8 @@ async function start() {
     const tick = async () => {
       if (epoch !== id) return;
       if (offset >= pcm.size) {
+        await session.finishCaptions();
+        if (epoch !== id) return;
         timer = setTimeout(() => {
           if (epoch === id) stop("Replay complete");
         }, 1200);
@@ -333,7 +479,6 @@ mode.onchange = () => {
   modelMessage = "";
   showSetup();
 };
-for (const kind of kinds) input(kind + "-file").onchange = showSetup;
 window.addEventListener("pageshow", () => void refreshModels());
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) void refreshModels();
@@ -343,6 +488,7 @@ el("clear").onclick = () => {
   input("wav").value = "";
 };
 window.addEventListener("pagehide", () => {
+  clearCopies();
   stop();
   lens?.close();
 });
@@ -354,6 +500,29 @@ async function attach() {
   attaching = true;
   try {
     const device = await waitForEvenAppBridge();
+    bridge = device;
+    const revision = captionRevision;
+    if (revision > 0) {
+      preferenceWrite = device
+        .setLocalStorage(captionKey, String(captionsToggle.checked))
+        .then(() => {})
+        .catch(() => {});
+    } else
+      void device
+        .getLocalStorage(captionKey)
+        .then((value) => {
+          if (
+            revision !== captionRevision ||
+            (value !== "true" && value !== "false")
+          )
+            return;
+          if (captionsToggle.checked !== (value === "true")) {
+            captionsToggle.checked = value === "true";
+            syncCaptions();
+            showSetup();
+          }
+        })
+        .catch(() => {});
     const l = new Lens(device);
     await l.attach(
       (bytes) => {
@@ -364,6 +533,9 @@ async function attach() {
       },
       () => void start(),
       () => stop("Glasses disconnected or session ended"),
+      () => {
+        if (!installing) setCaptionPreference(!captionsToggle.checked);
+      },
     );
     lens = l;
     if (phase === "idle") status("G2 ready");

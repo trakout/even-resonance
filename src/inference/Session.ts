@@ -8,6 +8,8 @@ import {
 } from "../audio/Audio.ts";
 import { pitchMovement } from "../audio/Pitch.ts";
 import { Device } from "./Device.ts";
+import { Captions } from "./Captions.ts";
+import type { Kind } from "./Assets.ts";
 import { Remote, type Mode } from "./Remote.ts";
 import { Turns, type Request, type Signature } from "./Signature.ts";
 export type Setup = {
@@ -50,6 +52,7 @@ class Timings {
   }
 }
 export class Session {
+  private captions?: Captions;
   private speaker?: Device;
   private emotion?: Device;
   private remote?: Remote;
@@ -138,6 +141,24 @@ export class Session {
       }
     }
   }
+  setCaptions(
+    files: Partial<Record<Kind, File>> | null,
+    show: (text: string) => void,
+    status: (text: string) => void,
+  ) {
+    this.captions?.close();
+    this.captions = undefined;
+    if (files && this.active) {
+      try {
+        this.captions = new Captions(files, show, status);
+      } catch (e) {
+        status("Captions unavailable · " + (e as Error).message);
+      }
+    }
+  }
+  finishCaptions() {
+    return this.captions?.finish();
+  }
   push(raw: Uint8Array) {
     if (!this.active || !raw.length) return;
     try {
@@ -154,6 +175,7 @@ export class Session {
       if (!bytes.length) return;
       const samples = decodePCM(bytes);
       this.ring.append(samples);
+      this.captions?.push(samples);
       this.remote?.push(bytes);
       this.speaker?.push(samples);
     } catch (e) {
@@ -226,6 +248,7 @@ export class Session {
   }
   close() {
     this.active = false;
+    this.captions?.close();
     this.speaker?.close();
     this.emotion?.close();
     this.remote?.close();

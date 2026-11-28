@@ -1,10 +1,21 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import models from "../../models.json";
+import speechModels from "../../models.json";
+import captionModels from "../../caption-models.json";
 
+const models = { ...speechModels, ...captionModels };
 export type Kind = keyof typeof models;
-export const kinds: Kind[] = ["speaker", "emotion"];
-export const names = { speaker: "LS-EEND AMI", emotion: "emotion2vec+ Base" };
+export const kinds = ["speaker", "emotion"] as const;
+export const captionKinds = ["asrEncoder", "asrDecoder", "asrVocab"] as const;
+export const allKinds: Kind[] = [...kinds, ...captionKinds];
+export const names = {
+  speaker: "LS-EEND AMI",
+  emotion: "emotion2vec+ Base",
+  asrEncoder: "Parakeet encoder",
+  asrDecoder: "Parakeet decoder",
+  asrVocab: "Parakeet vocabulary",
+};
+export const modelFilename = (kind: Kind) => models[kind].file;
 export const modelSize = (kind: Kind) => models[kind].bytes;
 const cacheName = "resonance-models-v1";
 
@@ -27,7 +38,31 @@ export async function modelCache() {
 
 export async function installedModels(cache: Cache) {
   const keys = new Set((await cache.keys()).map((key) => key.url));
-  return kinds.filter((kind) => keys.has(cacheKey(kind)));
+  return allKinds.filter((kind) => keys.has(cacheKey(kind)));
+}
+
+export async function cachedAsset(kind: Kind) {
+  const response = await (await modelCache()).match(cacheKey(kind));
+  if (!response)
+    throw Error("Open Resonance on the phone and set up " + names[kind] + ".");
+  return response;
+}
+
+// Keep a manually selected encoder file disk-backed when handing it to Parakeet.
+export async function verifiedModelFile(kind: Kind, file: File) {
+  if (file.size !== modelSize(kind))
+    throw Error("Selected file does not match " + names[kind]);
+  const hash = sha256.create();
+  await file.stream().pipeTo(
+    new WritableStream({
+      write(chunk) {
+        hash.update(chunk);
+      },
+    }),
+  );
+  if (bytesToHex(hash.digest()) !== models[kind].sha256)
+    throw Error("Selected file does not match " + names[kind]);
+  return file;
 }
 
 async function download(kind: Kind) {
@@ -134,11 +169,7 @@ export async function loadAsset(
       throw Error("Selected file does not match " + names[kind]);
     return bytes;
   }
-  const response = await (await modelCache()).match(cacheKey(kind));
-  if (!response)
-    throw Error(
-      "Open Resonance on the phone and download " + names[kind] + ".",
-    );
+  const response = await cachedAsset(kind);
   progress("Opening cached " + names[kind]);
   return new Uint8Array(await response.arrayBuffer());
 }
